@@ -1,6 +1,7 @@
-
 package com.example.taskmanager.service;
 
+import com.example.taskmanager.dto.UserRequest;
+import com.example.taskmanager.dto.UserResponse;
 import com.example.taskmanager.model.User;
 import com.example.taskmanager.repository.UserRepository;
 import org.springframework.stereotype.Service;
@@ -17,41 +18,75 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
-    // Создать пользователя
+    // Создание пользователя
     @Transactional
-    public User createUser(User user) {
-        return userRepository.save(user);
+    public UserResponse createUser(UserRequest request) {
+
+        User user = new User();
+
+        user.setUsername(request.username());
+        user.setEmail(request.email());
+
+        User savedUser = userRepository.save(user);
+
+        return convertToResponse(savedUser);
     }
 
-    // Получить всех пользователей
+    // Получение всех пользователей
     @Transactional(readOnly = true)
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+    public List<UserResponse> getAllUsers() {
+
+        return userRepository.findAll()
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    // Получить пользователя по ID
+    // Получение пользователя по ID
     @Transactional(readOnly = true)
-    public User getUserById(Long id) {
-        return userRepository.findById(id)
+    public UserResponse getUserById(Long id) {
+
+        User user = userRepository.findById(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("User not found: " + id));
+
+        return convertToResponse(user);
     }
 
-    // Обновить пользователя
+    // Обновление пользователя
     @Transactional
-    public User updateUser(Long id, User updatedUser) {
-        User user = getUserById(id);
+    public UserResponse updateUser(Long id, UserRequest request) {
 
-        user.setUsername(updatedUser.getUsername());
-        user.setEmail(updatedUser.getEmail());
+        User user = userRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("User not found: " + id));
 
-        return userRepository.save(user);
+        user.setUsername(request.username());
+        user.setEmail(request.email());
+
+        User updatedUser = userRepository.save(user);
+
+        return convertToResponse(updatedUser);
     }
 
-    // Удалить пользователя
+    // Удаление пользователя
     @Transactional
     public void deleteUser(Long id) {
-        User user = getUserById(id);
+
+        User user = userRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("User not found: " + id));
+
         userRepository.delete(user);
+    }
+
+    // Преобразование Entity в Response DTO
+    private UserResponse convertToResponse(User user) {
+
+        return new UserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail()
+        );
     }
 }

@@ -1,6 +1,7 @@
-
 package com.example.taskmanager.service;
 
+import com.example.taskmanager.dto.TaskRequest;
+import com.example.taskmanager.dto.TaskResponse;
 import com.example.taskmanager.model.Category;
 import com.example.taskmanager.model.Task;
 import com.example.taskmanager.model.User;
@@ -29,104 +30,152 @@ public class TaskService {
         this.categoryRepository = categoryRepository;
     }
 
-    // Создать задачу
+    // Создание задачи
     @Transactional
-    public Task createTask(Task task) {
+    public TaskResponse createTask(TaskRequest request) {
 
-        // Проверяем существование пользователя
-        Long userId = task.getUser().getId();
-
-        User user = userRepository.findById(userId)
+        User user = userRepository.findById(request.userId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("User not found: " + userId));
+                        new IllegalArgumentException(
+                                "User not found: " + request.userId()
+                        ));
 
-        // Проверяем существование категории
-        Long categoryId = task.getCategory().getId();
-
-        Category category = categoryRepository.findById(categoryId)
+        Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Category not found: " + categoryId));
+                        new IllegalArgumentException(
+                                "Category not found: " + request.categoryId()
+                        ));
 
-        // Устанавливаем найденные объекты
+        Task task = new Task();
+
+        task.setTitle(request.title());
+        task.setDescription(request.description());
+        task.setCompleted(request.completed());
         task.setUser(user);
         task.setCategory(category);
 
-        // Сохраняем задачу
-        return taskRepository.save(task);
+        Task savedTask = taskRepository.save(task);
+
+        return convertToResponse(savedTask);
     }
 
-    // Получить все задачи
+    // Получение всех задач
     @Transactional(readOnly = true)
-    public List<Task> getAllTasks() {
-        return taskRepository.findAll();
+    public List<TaskResponse> getAllTasks() {
+
+        return taskRepository.findAll()
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    // Получить задачу по ID
+    // Получение задачи по ID
     @Transactional(readOnly = true)
-    public Task getTaskById(Long id) {
-        return taskRepository.findById(id)
+    public TaskResponse getTaskById(Long id) {
+
+        Task task = taskRepository.findById(id)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Task not found: " + id));
+
+        return convertToResponse(task);
     }
 
-    // Обновить задачу
+    // Обновление задачи
     @Transactional
-    public Task updateTask(Long id, Task updatedTask) {
+    public TaskResponse updateTask(Long id, TaskRequest request) {
 
-        Task task = getTaskById(id);
-
-        // Проверяем пользователя
-        Long userId = updatedTask.getUser().getId();
-
-        User user = userRepository.findById(userId)
+        Task task = taskRepository.findById(id)
                 .orElseThrow(() ->
-                        new IllegalArgumentException("User not found: " + userId));
+                        new IllegalArgumentException("Task not found: " + id));
 
-        // Проверяем категорию
-        Long categoryId = updatedTask.getCategory().getId();
-
-        Category category = categoryRepository.findById(categoryId)
+        User user = userRepository.findById(request.userId())
                 .orElseThrow(() ->
-                        new IllegalArgumentException("Category not found: " + categoryId));
+                        new IllegalArgumentException(
+                                "User not found: " + request.userId()
+                        ));
 
-        // Обновляем поля задачи
-        task.setTitle(updatedTask.getTitle());
-        task.setDescription(updatedTask.getDescription());
-        task.setCompleted(updatedTask.getCompleted());
+        Category category = categoryRepository.findById(request.categoryId())
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Category not found: " + request.categoryId()
+                        ));
+
+        task.setTitle(request.title());
+        task.setDescription(request.description());
+        task.setCompleted(request.completed());
         task.setUser(user);
         task.setCategory(category);
 
-        return taskRepository.save(task);
+        Task updatedTask = taskRepository.save(task);
+
+        return convertToResponse(updatedTask);
     }
 
-    // Удалить задачу
+    // Удаление задачи
     @Transactional
     public void deleteTask(Long id) {
-        Task task = getTaskById(id);
+
+        Task task = taskRepository.findById(id)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Task not found: " + id));
+
         taskRepository.delete(task);
     }
 
-    // Получить задачи конкретного пользователя
+    // Получение задач пользователя
     @Transactional(readOnly = true)
-    public List<Task> getTasksByUser(Long userId) {
-        return taskRepository.findAllByUser_Id(userId);
+    public List<TaskResponse> getTasksByUser(Long userId) {
+
+        return taskRepository.findAllByUser_Id(userId)
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    // Получить задачи по ID категории
+    // Получение задач по ID категории
     @Transactional(readOnly = true)
-    public List<Task> getTasksByCategory(Long categoryId) {
-        return taskRepository.findAllByCategory_Id(categoryId);
+    public List<TaskResponse> getTasksByCategory(Long categoryId) {
+
+        return taskRepository.findAllByCategory_Id(categoryId)
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    // Получить задачи по названию категории
+    // Получение задач по названию категории
     @Transactional(readOnly = true)
-    public List<Task> getTasksByCategoryName(String categoryName) {
-        return taskRepository.findAllByCategory_NameIgnoreCase(categoryName);
+    public List<TaskResponse> getTasksByCategoryName(String categoryName) {
+
+        return taskRepository.findAllByCategory_NameIgnoreCase(categoryName)
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
     }
 
-    // Получить задачи пользователя в конкретной категории
+    // Получение задач пользователя в определённой категории
     @Transactional(readOnly = true)
-    public List<Task> getTasksByUserAndCategory(Long userId, Long categoryId) {
-        return taskRepository.findAllByUser_IdAndCategory_Id(userId, categoryId);
+    public List<TaskResponse> getTasksByUserAndCategory(
+            Long userId,
+            Long categoryId
+    ) {
+
+        return taskRepository.findAllByUser_IdAndCategory_Id(userId, categoryId)
+                .stream()
+                .map(this::convertToResponse)
+                .toList();
+    }
+
+    // Преобразование Entity в Response DTO
+    private TaskResponse convertToResponse(Task task) {
+
+        return new TaskResponse(
+                task.getId(),
+                task.getTitle(),
+                task.getDescription(),
+                task.getCompleted(),
+                task.getCreatedAt(),
+                task.getUser().getId(),
+                task.getCategory().getId()
+        );
     }
 }
